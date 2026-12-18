@@ -237,8 +237,8 @@ app.get("/api/health", (_req, res) => {
 });
 
 if (require.main === module) {
-  app.listen(port, "127.0.0.1", () => {
-    console.log(`Dashboard BI tersedia di http://localhost:${port}`);
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Dashboard BI berjalan di port ${port}`);
   });
 }
 
