@@ -536,6 +536,9 @@ function currentRoute() {
 function renderActivePage() {
   if (!dashboard) return;
   const route = currentRoute();
+  const filterPanel = $(".filter-panel");
+  if (route === "ringkasan") $("#kpi-grid").after(filterPanel);
+  else $("#main").before(filterPanel);
   Object.keys(routes).forEach((key) => {
     const view = $(`#view-${key}`);
     view.hidden = key !== route;
