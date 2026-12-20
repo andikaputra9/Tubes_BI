@@ -261,7 +261,7 @@ function barChart(selector, titleSelector, data, labelKey, valueKey, format = fo
   $(titleSelector).textContent = data.length ? `${d3.greatest(data, (d) => d[valueKey])[labelKey]} terbanyak` : "Tidak ada data";
 }
 
-function pieChart(selector, titleSelector, data, labelKey, valueKey, filterKey) {
+function pieChart(selector, titleSelector, data, labelKey, valueKey, filterKey, unit = "pelanggan") {
   const element = $(selector);
   element.replaceChildren();
   const width = Math.max(280, element.clientWidth);
@@ -288,7 +288,7 @@ function pieChart(selector, titleSelector, data, labelKey, valueKey, filterKey) 
     .attr("stroke", "var(--surface)").attr("stroke-width", 2)
     .style("cursor", "pointer")
     .on("mousemove", (event, d) => showTooltip(event, d.data[labelKey], [
-      `${formatInt(d.data[valueKey])} pelanggan`,
+            `${formatInt(d.data[valueKey])} ${unit}`,
       `${formatOne(d.data[valueKey] / total * 100)}% dari total`
     ]))
     .on("mouseleave", hideTooltip)
@@ -317,6 +317,58 @@ function pieChart(selector, titleSelector, data, labelKey, valueKey, filterKey) 
 }
 
 const chartColors = ["#2457d6", "#8b5cf6", "#2a9d8f", "#e9c46a", "#e76f51", "#57a6d9"];
+
+function regionPieChart(selector, titleSelector, data, labelKey, valueKey, filterKey) {
+  const element = $(selector);
+  element.replaceChildren();
+  const width = Math.max(280, element.clientWidth);
+  const height = Math.max(220, element.clientHeight);
+  const svg = d3.select(element).append("svg").attr("viewBox", `0 0 ${width} ${height}`);
+  const validData = data.filter((d) => d[valueKey] > 0);
+  const total = d3.sum(validData, (d) => d[valueKey]);
+  const colors = ["#2457d6", "#8b5cf6", "#2a9d8f", "#e9c46a", "#e76f51", "#57a6d9"];
+  if (!validData.length) {
+    $(titleSelector).textContent = "Tidak ada data";
+    svg.append("text").attr("x", width / 2).attr("y", height / 2).attr("text-anchor", "middle").text("Tidak ada data");
+    return;
+  }
+  const radius = Math.min(width * .24, height * .34);
+  const pie = d3.pie().sort(null).value((d) => d[valueKey]);
+  const arc = d3.arc().innerRadius(0).outerRadius(radius);
+  const labelArc = d3.arc().innerRadius(radius * 1.18).outerRadius(radius * 1.18);
+  const group = svg.append("g").attr("transform", `translate(${width / 2},${height / 2})`);
+  const arcs = pie(validData);
+  const slices = group.selectAll("path").data(arcs).join("path")
+    .attr("d", arc)
+    .attr("fill", (d, i) => colors[i % colors.length])
+    .attr("stroke", "var(--surface)").attr("stroke-width", 2)
+    .style("cursor", "pointer")
+    .on("mousemove", (event, d) => showTooltip(event, d.data[labelKey], [
+      `Penjualan: ${formatInt(d.data[valueKey])}`,
+      `Kontribusi: ${formatOne(d.data[valueKey] / total * 100)}%`,
+      "Klik untuk memfilter wilayah"
+    ]))
+    .on("mouseleave", hideTooltip)
+    .on("click", (_event, d) => {
+      hideTooltip();
+      state[filterKey] = d.data[labelKey];
+      $(`#${filterKey}-filter`).value = d.data[labelKey];
+      state.limit = 50;
+      loadDashboard();
+    });
+  if (!prefersReducedMotion()) slices.attr("opacity", 0).transition().duration(500).attr("opacity", 1);
+  const labels = group.selectAll("text.pie-label").data(arcs).join("text")
+    .attr("class", "pie-label")
+    .attr("transform", (d) => `translate(${labelArc.centroid(d)})`)
+    .attr("text-anchor", (d) => ((d.startAngle + d.endAngle) / 2 < Math.PI ? "start" : "end"))
+    .style("pointer-events", "none");
+  labels.append("tspan").attr("x", 0).attr("dy", "-0.1em")
+    .attr("fill", "var(--text)").style("font-weight", "600").text((d) => d.data[labelKey]);
+  labels.append("tspan").attr("x", 0).attr("dy", "1.25em")
+    .attr("fill", "var(--muted)").text((d) => `${formatOne(d.data[valueKey] / total * 100)}%`);
+  const largest = d3.greatest(validData, (d) => d[valueKey]);
+  $(titleSelector).textContent = `${largest[labelKey]} terbesar (${formatOne(largest[valueKey] / total * 100)}%)`;
+}
 
 function treemapChart(selector, titleSelector, data, labelKey, valueKey) {
   const validData = data.filter((d) => d[valueKey] > 0);
@@ -425,7 +477,7 @@ function stackedAreaChart(selector, titleSelector, data, keys) {
 }
 
 function renderAnalysis() {
-   treemapChart("#region-chart", "#region-title", dashboard.regions, "region", "revenue");
+    regionPieChart("#region-chart", "#region-title", dashboard.regions, "region", "revenue", "region");
   pieChart("#gender-chart", "#gender-title", dashboard.genders, "gender", "customers", "gender");
   barChart("#age-chart", "#age-title", dashboard.ages, "age", "customers");
   barChart("#frequency-chart", "#frequency-title", dashboard.frequencies, "band", "customers");
